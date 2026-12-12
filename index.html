@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arène des Héros</title>
+<meta name="claude:search" content="Jeu de combat au tour par tour en pixel art, jouable dans le navigateur. On choisit un Guerrier, un Mage ou un Archer et une arme, puis on affronte l'ordinateur ou un deuxième joueur dans une arène de château au crépuscule. Attaques animées, boules de feu, flèches, potions et garde, dans l'esprit des petits RPG rétro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#120c26;--panel:#1d1538;--panel2:#271d4a;--ink:#f3eeff;--soft:#c9bfe6;--gold:#ffcd50;--red:#e2504f;--line:#3d2f6b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{max-width:940px;margin:0 auto;padding:18px 16px 32px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:12px}
+h1{margin:0;font:clamp(22px,4.6vw,34px)/1.2 "Press Start 2P",monospace;color:var(--gold);text-shadow:3px 3px 0 #5a2412}
+header p{margin:0;color:var(--soft);font-size:15px}
+.ecran{background:var(--panel);border:3px solid var(--gold);border-radius:14px;padding:8px;box-shadow:0 0 0 4px #000,0 10px 40px #0008}
+canvas{display:block;width:100%;aspect-ratio:2/1;border-radius:8px;image-rendering:pixelated;background:#000}
+.bas{margin-top:12px;background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:14px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.joueur{background:#0006;border-radius:10px;padding:12px}
+.joueur h2{margin:0 0 8px;font:13px/1.4 "Press Start 2P",monospace;color:var(--gold)}
+label{display:block;font-size:14px;color:var(--soft);margin:6px 0 4px}
+input{width:100%;font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:2px solid var(--line);background:#0b0718;color:var(--ink)}
+.choix{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;margin-top:4px}
+.choix strong{text-align:center;font-size:18px;line-height:1.2}
+.choix small{display:block;text-align:center;color:var(--soft);font-size:14px;font-weight:400}
+button{font:inherit;font-weight:800;min-height:44px;border-radius:10px;border:2px solid #000;background:#ece4ff;color:#1a1033;cursor:pointer;padding:6px 12px;font-weight:600}
+button:hover:not(:disabled){background:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.fleche{padding:0;font-size:20px}
+.ligne{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.go{background:var(--gold);font:14px/1.3 "Press Start 2P",monospace;padding:12px 24px}
+.go:hover:not(:disabled){background:#ffe08a}
+.actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.actions button{font-size:15px;line-height:1.15}
+.actions button span{display:block;font-weight:400;font-size:13px;opacity:.8}
+.msg{text-align:center;margin-top:10px;min-height:52px}
+.msg .ancien{color:var(--soft);font-size:15px}
+.msg .actuel{font-size:18px;font-weight:600}
+.cache{display:none}
+footer{margin-top:16px;color:var(--soft);font-size:14px;text-align:center}
+@media(max-width:640px){.cols{grid-template-columns:minmax(0,1fr)}.actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Arène des Héros</h1>
+  <p>Combat au tour par tour – version web du projet Java</p>
+</header>
+
+<div class="ecran"><canvas id="jeu" width="900" height="450" aria-label="L'arène du combat"></canvas></div>
+
+<!-- Écran de choix des héros -->
+<section class="bas" id="choix">
+  <div class="cols">
+    <div class="joueur">
+      <h2>Joueur 1</h2>
+      <label for="nom0">Nom du héros</label>
+      <input id="nom0" maxlength="14" value="Joueur 1">
+      <div class="choix"><button class="fleche" data-c="0" data-d="-1" aria-label="Classe précédente">‹</button><strong id="classe0"></strong><button class="fleche" data-c="0" data-d="1" aria-label="Classe suivante">›</button></div>
+      <div class="choix"><button class="fleche" data-a="0" aria-label="Changer d'arme">‹</button><strong id="arme0"></strong><button class="fleche" data-a="0" aria-label="Changer d'arme">›</button></div>
+    </div>
+    <div class="joueur">
+      <h2 id="titre1">Ordinateur</h2>
+      <label for="nom1">Nom du héros</label>
+      <input id="nom1" maxlength="14" value="Ordinateur" disabled>
+      <div class="choix"><button class="fleche" data-c="1" data-d="-1" aria-label="Classe précédente">‹</button><strong id="classe1"></strong><button class="fleche" data-c="1" data-d="1" aria-label="Classe suivante">›</button></div>
+      <div class="choix"><button class="fleche" data-a="1" aria-label="Changer d'arme">‹</button><strong id="arme1"></strong><button class="fleche" data-a="1" aria-label="Changer d'arme">›</button></div>
+    </div>
+  </div>
+  <div class="ligne">
+    <button id="mode">Adversaire : l'ordinateur</button>
+    <button class="go" id="combattre">Combattre !</button>
+  </div>
+</section>
+
+<!-- Écran de combat -->
+<section class="bas cache" id="combat">
+  <div class="actions" id="actions">
+    <button id="b1">Attaquer<span>touche 1</span></button>
+    <button id="b2">Spéciale<span>touche 2</span></button>
+    <button id="b3">Se défendre<span>touche 3</span></button>
+    <button id="b4">Potion<span>touche 4</span></button>
+  </div>
+  <div class="ligne cache" id="fin">
+    <button class="go" id="revanche">Revanche</button>
+    <button id="changer">Changer de héros</button>
+  </div>
+  <div class="msg"><div class="ancien" id="ancien"></div><div class="actuel" id="actuel"></div></div>
+</section>
+
+<footer>Version web de démonstration. Le vrai projet est écrit en Java (Swing), avec les mêmes règles et les mêmes images.</footer>
+</main>
+
+<script>
+{
+// ------------------------------------------------------------------ règles (copie des classes Java)
+const RATE = -1, ESQUIVE = -2;
+const hasard = n => Math.floor(Math.random() * n);
+
+class Personnage {
+  constructor(nom, pvMax, attaque, defense) {
+    this.nom = nom; this.pvMax = pvMax; this.pv = pvMax;
+    this.attaque = attaque; this.defense = defense;
+    this.arme = null; this.potions = 2; this.garde = false; this.recharge = 0;
+  }
+  get attaqueTotale() { return this.attaque + (this.arme ? this.arme.bonus : 0); }
+  get vivant() { return this.pv > 0; }
+  subir(d) { this.pv = Math.max(0, this.pv - Math.max(0, d)); }
+  soigner(s) { if (s > 0) this.pv = Math.min(this.pvMax, this.pv + s); }
+  esquive() { return false; }
+  frapper(cible, puissance, ignoreDefense) {
+    if (this.arme && Math.random() * 100 >= this.arme.prec) return RATE;
+    if (cible.esquive()) return ESQUIVE;
+    let d = puissance;
+    if (!ignoreDefense) d -= cible.defense;
+    if (cible.garde) d = Math.floor(d / 2);
+    if (d < 1) d = 1;
+    cible.subir(d);
+    return d;
+  }
+  echec(r, cible) {
+    if (r === RATE) return `${this.nom} rate son coup !`;
+    if (r === ESQUIVE) return `${cible.nom} esquive le coup de ${this.nom} !`;
+    return null;
+  }
+  attaquer(cible) {
+    const r = this.frapper(cible, this.attaqueTotale + hasard(6), false);
+    return r < 0 ? this.echec(r, cible) : `${this.nom} attaque ${cible.nom} : ${r} dégâts.`;
+  }
+  seDefendre() { this.garde = true; return `${this.nom} se met en garde : les dégâts reçus sont divisés par 2.`; }
+  boirePotion() {
+    if (this.potions <= 0) return null;
+    this.potions--; const avant = this.pv; this.soigner(30);
+    return `${this.nom} boit une potion et récupère ${this.pv - avant} PV.`;
+  }
+  peutSpeciale() { return this.recharge === 0; }
+  etatSpeciale() { return this.recharge === 0 ? "prête" : `encore ${this.recharge} tour(s)`; }
+  debutTour() { this.garde = false; if (this.recharge > 0) this.recharge--; }
+  get projectile() { return null; }
+}
+
+class Guerrier extends Personnage {
+  constructor(nom) { super(nom, 115, 14, 5); }
+  speciale(cible) {
+    if (!this.peutSpeciale()) return null;
+    this.recharge = 3;
+    const r = this.frapper(cible, this.attaqueTotale * 2, true);
+    return r < 0 ? this.echec(r, cible) : `${this.nom} entre en rage et frappe ${cible.nom} : ${r} dégâts !`;
+  }
+  get nomSpeciale() { return "Coup de rage"; }
+  get classe() { return "Guerrier"; }
+  get image() { return "guerrier"; }
+}
+
+class Mage extends Personnage {
+  constructor(nom) { super(nom, 90, 12, 3); this.mana = 30; this.manaMax = 30; }
+  attaquer(cible) { // la magie ignore l'armure
+    const r = this.frapper(cible, this.attaqueTotale + hasard(6), true);
+    return r < 0 ? this.echec(r, cible) : `${this.nom} lance un sort sur ${cible.nom} : ${r} dégâts.`;
+  }
+  peutSpeciale() { return this.mana >= 10; }
+  etatSpeciale() { return `mana ${this.mana}/${this.manaMax}`; }
+  debutTour() { super.debutTour(); this.mana = Math.min(this.manaMax, this.mana + 4); }
+  speciale(cible) {
+    if (!this.peutSpeciale()) return null;
+    this.mana -= 10;
+    const r = this.frapper(cible, this.attaqueTotale * 2 + hasard(11), true);
+    return r < 0 ? this.echec(r, cible) : `${this.nom} lance une énorme boule de feu : ${r} dégâts !`;
+  }
+  get projectile() { return "boule_de_feu"; }
+  get nomSpeciale() { return "Boule de feu"; }
+  get classe() { return "Mage"; }
+  get image() { return "mage"; }
+}
+
+class Archer extends Personnage {
+  constructor(nom) { super(nom, 96, 12, 4); }
+  esquive() { return Math.random() < 0.14; }
+  attaquer(cible) {
+    if (Math.random() < 0.25) {
+      const r = this.frapper(cible, this.attaqueTotale * 2, false);
+      return r < 0 ? this.echec(r, cible) : `Coup critique ! ${this.nom} touche ${cible.nom} : ${r} dégâts.`;
+    }
+    return super.attaquer(cible);
+  }
+  speciale(cible) {
+    if (!this.peutSpeciale()) return null;
+    this.recharge = 2;
+    const avant = cible.pv;
+    this.attaquer(cible);
+    if (cible.vivant) this.attaquer(cible);
+    const total = avant - cible.pv;
+    return total === 0 ? `${this.nom} décoche deux flèches... qui ratent toutes les deux !`
+                       : `${this.nom} décoche deux flèches : ${total} dégâts au total !`;
+  }
+  get projectile() { return "fleche"; }
+  get nomSpeciale() { return "Tir double"; }
+  get classe() { return "Archer"; }
+  get image() { return "archer"; }
+}
+
+const ATTAQUER = 1, SPECIALE = 2, POTION = 3, DEFENDRE = 4;
+class Combat {
+  constructor(j1, j2, j2Ordi) {
+    this.c = [j1, j2]; this.ordi = [false, j2Ordi]; this.tour = 1;
+    this.actuel = Math.random() < 0.5 ? 0 : 1;
+    this.c[this.actuel].debutTour();
+  }
+  get joueur() { return this.c[this.actuel]; }
+  get adversaire() { return this.c[1 - this.actuel]; }
+  get tourOrdi() { return this.ordi[this.actuel]; }
+  get termine() { return !this.c[0].vivant || !this.c[1].vivant; }
+  get gagnant() { return this.termine ? (this.c[0].vivant ? this.c[0] : this.c[1]) : null; }
+  jouer(a) {
+    const j = this.joueur, cible = this.adversaire;
+    if (a === ATTAQUER) return j.attaquer(cible);
+    if (a === SPECIALE) return j.speciale(cible);
+    if (a === POTION) return j.boirePotion();
+    if (a === DEFENDRE) return j.seDefendre();
+    return null;
+  }
+  choixOrdi() {
+    const j = this.joueur;
+    if (j.pv < j.pvMax * 0.3 && j.potions > 0) return POTION;
+    if (this.adversaire.peutSpeciale() && Math.random() < 0.25) return DEFENDRE;
+    if (j.peutSpeciale() && Math.random() < 0.6) return SPECIALE;
+    return ATTAQUER;
+  }
+  suivant() { this.actuel = 1 - this.actuel; this.tour++; this.c[this.actuel].debutTour(); }
+}
+
+// ------------------------------------------------------------------ données de l'écran de choix
+const CLASSES = ["Guerrier", "Mage", "Archer"];
+const IMAGES = ["guerrier", "mage", "archer"];
+const DESCRIPTIONS = ["115 PV · grosse armure", "90 PV · sa magie ignore l'armure", "96 PV · esquive les coups"];
+const ARMES = [
+  [{ nom: "Épée en fer", bonus: 4, prec: 100 }, { nom: "Hache de guerre", bonus: 8, prec: 79 }],
+  [{ nom: "Bâton magique", bonus: 3, prec: 100 }, { nom: "Sceptre de feu", bonus: 6, prec: 83 }],
+  [{ nom: "Arc court", bonus: 3, prec: 100 }, { nom: "Arc long", bonus: 6, prec: 84 }]
+];
+const choixClasse = [0, 1], choixArme = [0, 0];
+let contreOrdi = true;
+
+// ------------------------------------------------------------------ images
+const NOMS_IMAGES = ["arene", "fleche", "boule_de_feu", "potion",
+  "guerrier_repos", "guerrier_attaque", "mage_repos", "mage_attaque", "archer_repos", "archer_attaque"];
+const img = {};
+const chargement = NOMS_IMAGES.map(n => new Promise(ok => {
+  const i = new Image(); i.onload = ok; i.onerror = ok; i.src = `images/${n}.png`; img[n] = i;
+}));
+
+// ------------------------------------------------------------------ éléments de la page
+const $ = id => document.getElementById(id);
+const canvas = $("jeu"), ctx = canvas.getContext("2d");
+const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function majChoix() {
+  for (let i = 0; i < 2; i++) {
+    const a = ARMES[choixClasse[i]][choixArme[i]];
+    $("classe" + i).innerHTML = `${CLASSES[choixClasse[i]]}<small>${DESCRIPTIONS[choixClasse[i]]}</small>`;
+    $("arme" + i).innerHTML = `${a.nom}<small>+${a.bonus} attaque · ${a.prec} % précision</small>`;
+  }
+}
+document.querySelectorAll("[data-c]").forEach(b => b.addEventListener("click", () => {
+  const i = +b.dataset.c; choixClasse[i] = (choixClasse[i] + 3 + +b.dataset.d) % 3; choixArme[i] = 0; majChoix();
+}));
+document.querySelectorAll("[data-a]").forEach(b => b.addEventListener("click", () => {
+  const i = +b.dataset.a; choixArme[i] = 1 - choixArme[i]; majChoix();
+}));
+$("mode").addEventListener("click", () => {
+  contreOrdi = !contreOrdi;
+  $("mode").textContent = contreOrdi ? "Adversaire : l'ordinateur" : "Adversaire : joueur 2";
+  $("titre1").textContent = contreOrdi ? "Ordinateur" : "Joueur 2";
+  $("nom1").value = contreOrdi ? "Ordinateur" : "Joueur 2";
+  $("nom1").disabled = contreOrdi;
+});
+
+function creerHeros(i) {
+  const nom = $("nom" + i).value.trim() || "Joueur " + (i + 1);
+  const p = choixClasse[i] === 1 ? new Mage(nom) : choixClasse[i] === 2 ? new Archer(nom) : new Guerrier(nom);
+  p.arme = ARMES[choixClasse[i]][choixArme[i]];
+  return p;
+}
+
+// ------------------------------------------------------------------ état de l'animation
+const ATTENTE = 0, ANIMATION = 1, PAUSE_ORDI = 2, KO = 3, FIN = 4;
+const SOL = 410, LH = 160, HH = 192, XH = [170, 570];
+let ecran = "choix", combat = null, phase = ATTENTE, frame = 0, temps = 0;
+let action = 0, attaquant = 0, cible = 1, degats = 0, message = "", ancien = "";
+const pvAvant = [0, 0], pvAffiches = [0, 0], texteFlottant = ["", ""], vieTexte = [0, 0], couleurTexte = ["", ""];
+
+function lancerCombat() {
+  combat = new Combat(creerHeros(0), creerHeros(1), contreOrdi);
+  for (let i = 0; i < 2; i++) { pvAffiches[i] = combat.c[i].pv; vieTexte[i] = 0; }
+  ancien = ""; message = `${combat.joueur.nom} commence !`;
+  ecran = "combat"; $("choix").classList.add("cache"); $("combat").classList.remove("cache");
+  $("actions").classList.remove("cache"); $("fin").classList.add("cache");
+  debutTour();
+}
+$("combattre").addEventListener("click", lancerCombat);
+$("revanche").addEventListener("click", lancerCombat);
+$("changer").addEventListener("click", () => {
+  ecran = "choix"; combat = null; $("combat").classList.add("cache"); $("choix").classList.remove("cache");
+});
+
+function debutTour() {
+  frame = 0;
+  phase = combat.tourOrdi ? PAUSE_ORDI : ATTENTE;
+  majBoutons();
+}
+function majBoutons() {
+  const j = combat.joueur, actif = phase === ATTENTE;
+  $("b1").disabled = !actif;
+  $("b2").innerHTML = `${j.nomSpeciale}<span>${j.etatSpeciale()}</span>`;
+  $("b2").disabled = !actif || !j.peutSpeciale();
+  $("b3").disabled = !actif;
+  $("b4").innerHTML = `Potion<span>${j.potions} restante(s)</span>`;
+  $("b4").disabled = !actif || j.potions <= 0;
+  majMessages();
+}
+function majMessages() {
+  let t = message;
+  if (phase === ATTENTE) t = `À toi, ${combat.joueur.nom} ! Choisis une action.`;
+  else if (phase === PAUSE_ORDI) t = `${combat.joueur.nom} réfléchit...`;
+  $("actuel").textContent = t; $("ancien").textContent = ancien;
+}
+
+function lancerAction(a) {
+  if (!combat || phase !== (combat.tourOrdi ? PAUSE_ORDI : ATTENTE)) return;
+  attaquant = combat.actuel; cible = 1 - attaquant;
+  pvAvant[0] = combat.c[0].pv; pvAvant[1] = combat.c[1].pv;
+  const r = combat.jouer(a);
+  if (r === null) return;
+  action = a; degats = pvAvant[cible] - combat.c[cible].pv;
+  ancien = message; message = r; phase = ANIMATION; frame = 0;
+  majBoutons();
+}
+[ATTAQUER, SPECIALE, DEFENDRE, POTION].forEach((a, k) => $("b" + [1, 2, 3, 4][k]).addEventListener("click", () => lancerAction(a)));
+document.addEventListener("keydown", e => {
+  if (ecran !== "combat" || phase !== ATTENTE || e.target.tagName === "INPUT") return;
+  const a = { "1": ATTAQUER, "2": SPECIALE, "3": DEFENDRE, "4": POTION }[e.key];
+  if (a && !$("b" + e.key).disabled) lancerAction(a);
+});
+
+const surSoi = () => action === POTION || action === DEFENDRE;
+const aDistance = () => combat.c[attaquant].projectile !== null;
+const impactAt = () => surSoi() ? 10 : aDistance() ? 30 : 14;
+const duree = () => surSoi() ? 50 : aDistance() ? 55 : 40;
+const sens = i => i === 0 ? 1 : -1;
+
+function afficherTexte(i, t, c) { texteFlottant[i] = t; couleurTexte[i] = c; vieTexte[i] = 55; }
+
+// Une "image" de l'animation (60 fois par seconde), comme le Timer du Java
+function avancer() {
+  temps++; frame++;
+  if (ecran !== "combat") return;
+  for (let i = 0; i < 2; i++) {
+    let vise = combat.c[i].pv;
+    if (phase === ANIMATION && frame < impactAt()) vise = pvAvant[i];
+    pvAffiches[i] += (vise - pvAffiches[i]) * 0.12;
+    if (vieTexte[i] > 0) vieTexte[i]--;
+  }
+  if (phase === ANIMATION) {
+    if (frame === impactAt()) impact();
+    if (frame >= duree()) finAction();
+  } else if (phase === PAUSE_ORDI && frame >= 50) {
+    lancerAction(combat.choixOrdi());
+  } else if (phase === KO && frame >= 70) {
+    phase = FIN; $("fin").classList.remove("cache");
+    message = `${combat.gagnant.nom} remporte le combat !`; majMessages();
+  }
+}
+function impact() {
+  if (action === POTION) afficherTexte(attaquant, "+" + (combat.c[attaquant].pv - pvAvant[attaquant]), "#78ff78");
+  else if (action === DEFENDRE) afficherTexte(attaquant, "Garde !", "#82beff");
+  else if (degats === 0) afficherTexte(cible, message.includes("esquive") ? "Esquive !" : "Raté !", message.includes("esquive") ? "#c8ffc8" : "#d2d2d2");
+  else afficherTexte(cible, "-" + degats, action === SPECIALE ? "#ffc828" : "#ff5050");
+}
+function finAction() {
+  if (combat.termine) {
+    phase = KO; frame = 0; ancien = message; message = `${combat.gagnant.nom} remporte le combat !`;
+    $("actions").classList.add("cache"); majMessages();
+  } else { combat.suivant(); debutTour(); }
+}
+
+// ------------------------------------------------------------------ dessin
+function image(nom, x, y, l, h, miroir) {
+  const i = img[nom]; if (!i || !i.width) return;
+  if (miroir) { ctx.save(); ctx.translate(x + l, y); ctx.scale(-1, 1); ctx.drawImage(i, 0, 0, l, h); ctx.restore(); }
+  else ctx.drawImage(i, x, y, l, h);
+}
+function texte(t, x, y, taille, couleur, align = "left", gras = true, pixel = false) {
+  ctx.font = pixel ? `${taille}px "Press Start 2P", monospace` : `${gras ? 800 : 400} ${taille}px Nunito, sans-serif`;
+  ctx.textAlign = align; ctx.fillStyle = couleur; ctx.fillText(t, x, y);
+}
+function rondRect(x, y, l, h, r) { ctx.beginPath(); ctx.roundRect(x, y, l, h, r); }
+
+function dessinerTorches() {
+  [97, 817].forEach((x, k) => {
+    const r = 38 + (reduit ? 0 : Math.sin(temps / 4 + k) * 5);
+    ctx.fillStyle = "rgba(255,160,60,0.18)"; ctx.beginPath(); ctx.arc(x, 216, r, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+function dessinerChoix() {
+  ctx.fillStyle = "rgba(10,5,25,0.45)"; ctx.fillRect(0, 0, 900, 450);
+  for (let i = 0; i < 2; i++) {
+    const y = SOL - HH + (reduit ? 0 : Math.round(Math.sin((temps + i * 15) / 8) * 3));
+    ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.beginPath(); ctx.ellipse(XH[i] + 80, SOL, 50, 9, 0, 0, Math.PI * 2); ctx.fill();
+    image(IMAGES[choixClasse[i]] + "_repos", XH[i], y, LH, HH, i === 1);
+    texte(CLASSES[choixClasse[i]], XH[i] + 80, 70, 28, "#fff", "center");
+    texte(ARMES[choixClasse[i]][choixArme[i]].nom, XH[i] + 80, 98, 18, "#ffd25a", "center", false);
+  }
+  texte("VS", 450, 260, 40, "#ff5a5a", "center", true, true);
+}
+
+function dessinerHeros(i) {
+  const p = combat.c[i], s = sens(i);
+  let nom = p.image + "_repos", x = XH[i];
+  const y = SOL - HH + (reduit ? 0 : Math.round(Math.sin((temps + i * 20) / 12) * 3));
+  if (phase === ANIMATION && i === attaquant && !surSoi()) {
+    if (frame < duree() - 12) nom = p.image + "_attaque";
+    if (!aDistance()) {
+      const avance = frame <= 12 ? frame * 22 : frame <= 22 ? 264 : Math.max(0, 264 - (frame - 22) * 22);
+      x += avance * s;
+    }
+  }
+  if (phase === ANIMATION && i === cible && !surSoi() && degats > 0 && frame >= impactAt() && frame < impactAt() + 14) x += frame % 4 < 2 ? 7 : -7;
+
+  ctx.fillStyle = "rgba(0,0,0,0.32)"; ctx.beginPath(); ctx.ellipse(x + 80, SOL - 1, 50, 9, 0, 0, Math.PI * 2); ctx.fill();
+  if ((phase === ATTENTE || phase === PAUSE_ORDI) && i === combat.actuel) {
+    ctx.strokeStyle = "#ffdc50"; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x + 80, SOL - 1, 55, 11, 0, 0, Math.PI * 2); ctx.stroke();
+    const h = SOL - HH - 18 + (reduit ? 0 : Math.sin(temps / 6) * 5);
+    ctx.fillStyle = "#ffdc50"; ctx.beginPath(); ctx.moveTo(x + 70, h); ctx.lineTo(x + 90, h); ctx.lineTo(x + 80, h + 14); ctx.fill();
+  }
+  let angle = 0;
+  if ((phase === KO || phase === FIN) && !p.vivant) angle = (phase === FIN ? 1 : Math.min(frame, 25) / 25) * Math.PI / 2 * -s;
+  ctx.save(); ctx.translate(x + 80, SOL); ctx.rotate(angle); ctx.translate(-(x + 80), -SOL);
+  image(nom, x, y, LH, HH, s === -1);
+  ctx.restore();
+  if (p.garde && p.vivant) {
+    ctx.fillStyle = "rgba(90,160,255,0.24)"; ctx.strokeStyle = "rgba(150,200,255,0.8)"; ctx.lineWidth = 3;
+    rondRect(x + 15, y + 5, 130, 185, 60); ctx.fill(); ctx.stroke();
+  }
+}
+
+function dessinerEffets() {
+  if (phase !== ANIMATION) return;
+  const cxA = XH[attaquant] + 80;
+  if (action === POTION) {
+    const a = Math.max(0, 140 - frame * 3) / 255, r = 60 + frame * 2;
+    ctx.fillStyle = `rgba(100,255,120,${a})`; ctx.beginPath(); ctx.arc(cxA, SOL - 100, r, 0, Math.PI * 2); ctx.fill();
+    if (frame < 25) image("potion", cxA - 22, SOL - 260 - frame, 44, 56);
+  } else if (action === DEFENDRE) {
+    const a = Math.max(0, 200 - frame * 4) / 255, r = 50 + frame * 2;
+    ctx.strokeStyle = `rgba(130,190,255,${a})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cxA, SOL - 100, r, 0, Math.PI * 2); ctx.stroke();
+  } else if (aDistance()) {
+    if (frame >= 8 && frame < impactAt()) {
+      const t = (frame - 8) / (impactAt() - 8);
+      const x0 = cxA + 70 * sens(attaquant), x1 = XH[cible] + 80;
+      const px = x0 + (x1 - x0) * t, py = SOL - 110 - Math.sin(t * Math.PI) * 30;
+      dessinerProjectile(px, py);
+    }
+  } else if (frame >= impactAt() - 2 && frame < impactAt() + 8) {
+    const cx = XH[cible] + 80;
+    ctx.strokeStyle = "rgba(255,255,255,0.86)"; ctx.lineCap = "round";
+    ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(cx, SOL - 120, 70, -Math.PI * 5 / 6, -Math.PI / 6); ctx.stroke();
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, SOL - 120, 55, -Math.PI * 7 / 9, -Math.PI * 2 / 9); ctx.stroke();
+  }
+}
+function dessinerProjectile(px, py) {
+  const s = sens(attaquant), feu = combat.c[attaquant].projectile === "boule_de_feu";
+  let l = 60, h = 21;
+  if (feu) {
+    l = h = action === SPECIALE ? 80 : 48;
+    for (let k = 1; k <= 4; k++) {
+      const r = l / 2 - k * 4;
+      ctx.fillStyle = `rgba(255,140,40,${(120 - k * 25) / 255})`;
+      ctx.beginPath(); ctx.arc(px - k * 14 * s, py, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  const nom = feu ? "boule_de_feu" : "fleche";
+  image(nom, px - l / 2, py - h / 2, l, h, s === -1);
+  if (action === SPECIALE && !feu) image(nom, px - 50 * s - l / 2, py + 12 - h / 2, l, h, s === -1);
+}
+
+function dessinerTextesFlottants() {
+  for (let i = 0; i < 2; i++) {
+    if (vieTexte[i] <= 0) continue;
+    const monte = 55 - vieTexte[i], x = XH[i] + 80, y = SOL - HH - 10 - monte;
+    ctx.globalAlpha = Math.min(1, vieTexte[i] * 8 / 255);
+    texte(texteFlottant[i], x + 3, y + 3, 40, "#000", "center");
+    texte(texteFlottant[i], x, y, 40, couleurTexte[i], "center");
+    ctx.globalAlpha = 1;
+  }
+}
+
+function dessinerBarre(i) {
+  const p = combat.c[i], x = i === 0 ? 30 : 520, y = 18;
+  ctx.fillStyle = "rgba(15,10,30,0.78)"; rondRect(x - 12, y - 8, 374, 96, 14); ctx.fill();
+  texte(`${p.nom} - ${p.classe}`, x, y + 14, 18, "#fff");
+  const ratio = pvAffiches[i] / p.pvMax;
+  ctx.fillStyle = "#3c141e"; rondRect(x, y + 24, 350, 22, 8); ctx.fill();
+  ctx.fillStyle = ratio > 0.5 ? "#50c85a" : ratio > 0.25 ? "#f0be32" : "#e63c3c";
+  if (ratio > 0) { rondRect(x, y + 24, 350 * ratio, 22, 8); ctx.fill(); }
+  texte(`${Math.round(pvAffiches[i])} / ${p.pvMax} PV`, x + 175, y + 40, 14, "#fff", "center");
+  texte(`${p.arme.nom}  |  ${p.nomSpeciale} : ${p.etatSpeciale()}`, x, y + 70, 13, "#dcd2f0", "left", false);
+  for (let k = 0; k < p.potions; k++) image("potion", x + 320 - k * 26, y + 54, 22, 28);
+}
+
+function dessinerVictoire() {
+  ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, 900, 450);
+  ctx.fillStyle = "rgba(20,15,40,0.94)"; rondRect(200, 130, 500, 200, 26); ctx.fill();
+  ctx.strokeStyle = "#ffcd50"; ctx.lineWidth = 4; ctx.stroke();
+  const g = combat.gagnant;
+  texte("VICTOIRE !", 450, 198, 32, "#ffcd50", "center", true, true);
+  texte(`${g.nom} (${g.classe}) gagne en ${combat.tour} tours`, 450, 250, 20, "#fff", "center", false);
+  texte(`Il lui reste ${g.pv} PV sur ${g.pvMax}`, 450, 282, 20, "#fff", "center", false);
+}
+
+function dessiner() {
+  ctx.imageSmoothingEnabled = false;
+  image("arene", 0, 0, 900, 450);
+  dessinerTorches();
+  if (ecran === "choix") { dessinerChoix(); return; }
+  dessinerHeros(0); dessinerHeros(1);
+  dessinerEffets();
+  dessinerTextesFlottants();
+  dessinerBarre(0); dessinerBarre(1);
+  const t = "TOUR " + combat.tour;
+  ctx.font = '16px "Press Start 2P", monospace';
+  const l = ctx.measureText(t).width;
+  ctx.fillStyle = "rgba(15,10,30,0.78)"; rondRect(450 - l / 2 - 12, 30, l + 24, 36, 12); ctx.fill();
+  texte(t, 450, 56, 16, "#ffcd50", "center", true, true);
+  if (phase === FIN) dessinerVictoire();
+}
+
+// Boucle : 60 "images" par seconde, quelle que soit la fréquence de l'écran
+let dernier = 0, reste = 0;
+function boucle(t) {
+  reste += Math.min(100, t - (dernier || t)); dernier = t;
+  while (reste >= 1000 / 60) { avancer(); reste -= 1000 / 60; }
+  dessiner();
+  requestAnimationFrame(boucle);
+}
+
+majChoix();
+Promise.all([...chargement, document.fonts.ready]).then(() => requestAnimationFrame(boucle));
+}
+</script>
+</body>
+</html>
